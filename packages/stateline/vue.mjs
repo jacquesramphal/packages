@@ -33,7 +33,7 @@ export const StatelineField = defineComponent({
     action: { type: String, default: undefined },
     method: { type: String, default: 'post' },
     messages: { type: Object, default: undefined },
-    suggest: { type: [Boolean, Function], default: true },
+    suggest: { type: [Boolean, Function], default: false },
     look: { type: String, default: 'essay' },
     options: { type: Object, default: () => ({}) },
     onSubmit: { type: Function, default: undefined },
@@ -105,7 +105,7 @@ export const StatelineField = defineComponent({
         }, props.arrow ? [ARROW()] : props.buttonLabel),
       ]),
       // Messages and the hint share one line; a message hides the hint
-      // while it shows. Stateline writes the messages; Vue leaves them alone.
+      // while it shows. With `messages` on, Stateline writes them; Vue leaves them alone.
       h('div', { class: 'stateline-field__help' }, [
         h('div', { ref: message, id: `${id}-msg`, class: 'stateline-field__message', role: 'status', 'aria-live': 'polite' }),
         props.hint ? h('div', { class: 'stateline-field__hint' }, props.hint) : null,

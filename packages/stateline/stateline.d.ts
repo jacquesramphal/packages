@@ -22,9 +22,11 @@ export interface EmailSuggestion {
 
 export interface StatelineFieldOptions extends BorderFieldEnhanceOptions {
   /**
-   * Ask "Did you mean …?" on send when the domain looks like a typo. The
-   * first send stops and asks; sending again as typed goes through. On by
-   * default. Pass a function to use your own suggester, or false to turn it off.
+   * Ask "Did you mean …?" on send when the domain looks like a typo, as text
+   * and a button in the message element. The first send stops and asks;
+   * sending again as typed goes through. Off by default: the field adds no
+   * text or elements. true uses the built-in suggester; pass a function for
+   * your own.
    */
   suggest?: boolean | ((value: string) => EmailSuggestion | null);
   /**

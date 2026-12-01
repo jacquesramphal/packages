@@ -34,7 +34,7 @@ export const StatelineField = forwardRef(function StatelineField(props, ref) {
     id: givenId, label = 'Email address', name = 'email', type = 'email',
     placeholder = 'you@example.com', autoComplete = 'email', required = true, disabled = false,
     buttonLabel = 'Subscribe', arrow = true, hint = '', action, method = 'post',
-    messages, suggest = true, look = 'essay', options, unstyled = false, className,
+    messages, suggest = false, look = 'essay', options, unstyled = false, className,
   } = props;
   const id = useStableId(givenId, 'stateline');
   const form = useRef(null);
@@ -97,7 +97,7 @@ export const StatelineField = forwardRef(function StatelineField(props, ref) {
       }, arrow ? ARROW : buttonLabel),
     ),
     // Messages and the hint share one line; a message hides the hint while
-    // it shows. Stateline writes the messages, so React never renders into it.
+    // it shows. With `messages` on, Stateline writes them here, so React never renders into it.
     h('div', { className: 'stateline-field__help' },
       h('div', { ref: message, id: `${id}-msg`, className: 'stateline-field__message', role: 'status', 'aria-live': 'polite', suppressHydrationWarning: true }),
       hint ? h('div', { className: 'stateline-field__hint' }, hint) : null,

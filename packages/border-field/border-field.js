@@ -15,9 +15,14 @@
  *
  *   BorderField.enhance(formEl, { onSubmit: (value) => fetch(...) });
  *
- * It keeps the form a real form: the browser's own validation decides what
- * is wrong (type="email", required, pattern), and without onSubmit the form
- * submits as it always would. The lower-level engine, for wiring it yourself:
+ * Effects only: it draws the line and moves it with the form's state, and
+ * adds no elements and no text. The browser's own validation decides what is
+ * wrong (type="email", required, pattern) and says so itself, and without
+ * onSubmit the form submits as it always would. Text (messages), our own
+ * validation (validate), clearing after a send (clearOnSent) and moving the
+ * field (shake, pop) are each an option to turn on.
+ *
+ * The lower-level engine, for wiring it yourself:
  *
  *   const field = BorderField.create(rootEl, { typing: 'follow' });
  *   field.caret(x)   // where the caret is, in px across the field
@@ -27,7 +32,9 @@
  *   field.params     // live: change any value and the next frame uses it
  *
  * The outline is drawn round rootEl's .box (or options.box, or rootEl), in an
- * <svg class="edge"> it adds if there isn't one. rootEl gets the class
+ * aria-hidden <svg class="edge">. The box can be the input itself: the svg
+ * then goes in its parent, laid over it, so no wrapper is added. In a
+ * forced-colours mode (Windows high contrast) nothing is drawn. rootEl gets the class
  * bf-ready, so a CSS border can stand in until then and step aside after.
  *
  * Draft 2 (2026-11-18) added options and changed no defaults:
@@ -83,7 +90,8 @@
     jagLength: 22,
     pulseAmp: 10,
     pulseRate: 1.4,
-    shake: true,
+    shake: false, // move the field itself when an error lands (opt-in: it moves the page's text)
+    pop: false, // scale the field when a send lands, with 'sunburst' / 'confetti' / 'both'
     springRate: 24, // 'spring': how fast the teeth spring out
     springBounce: 0.32, // how far past their size (0 none)
     soften: false, // editing after an error: teeth go, red stays till valid
@@ -151,28 +159,49 @@
     const end = input.selectionStart == null ? input.value.length : input.selectionStart;
     const ir = input.getBoundingClientRect();
     const br = box.getBoundingClientRect();
-    return ir.left - br.left + parseFloat(cs.paddingLeft) + measure.measureText(input.value.slice(0, end)).width - input.scrollLeft;
+    let w = measure.measureText(input.value.slice(0, end)).width - input.scrollLeft;
+    // A textarea wraps: measure from the caret's line, roughly (the last hard
+    // break, then the width it wraps at), so the swell stays inside the box.
+    if (input.tagName === 'TEXTAREA') {
+      const text = input.value.slice(0, end);
+      const line = text.slice(text.lastIndexOf('\n') + 1);
+      const inner = input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      w = measure.measureText(line).width;
+      if (inner > 0) w %= inner;
+    }
+    return ir.left - br.left + parseFloat(cs.paddingLeft) + w;
   }
 
   function create(root, options) {
-    const params = Object.assign({}, DEFAULTS, options);
+    // A Proxy, so changing a value wakes the loop if it has gone to sleep.
+    const params = new Proxy(Object.assign({}, DEFAULTS, options), {
+      set(o, k, v) { o[k] = v; wake(); return true; },
+    });
     const box = params.box || root.querySelector('.box') || root;
     delete params.box;
-    if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
-    let svg = box.querySelector('.edge') || root.querySelector('.edge');
+    // The box can be the input itself. A control can't hold the drawing, so
+    // it goes in the control's parent, laid over the control: no wrapper, and
+    // the page's markup stays as it was.
+    const host = /^(INPUT|TEXTAREA|SELECT)$/.test(box.tagName) ? box.parentElement : box;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    // Windows high contrast and other forced-colours modes: leave the field
+    // to the system's own colours and draw nothing.
+    const forced = !!(global.matchMedia && global.matchMedia('(forced-colors: active)').matches);
+    let svg = host === box ? box.querySelector('.edge') || root.querySelector('.edge') : null;
     if (!svg) {
       svg = document.createElementNS(SVGNS, 'svg');
       svg.setAttribute('class', 'edge');
       svg.setAttribute('aria-hidden', 'true');
-      box.prepend(svg);
+      svg.setAttribute('focusable', 'false');
+      if (host === box) box.prepend(svg);
+      else host.append(svg);
     }
-    root.classList.add('bf-ready');
+    if (forced) svg.style.display = 'none';
+    else root.classList.add('bf-ready');
     const PAD = 60;
     const STEP = 2.5;
     svg.innerHTML = '';
     svg.style.position = 'absolute';
-    svg.style.left = -PAD + 'px';
-    svg.style.top = -PAD + 'px';
     svg.style.overflow = 'visible';
     svg.style.pointerEvents = 'none';
 
@@ -193,18 +222,52 @@
     const fx = document.createElementNS(SVGNS, 'g');
     svg.appendChild(fx);
 
-    let W = 0, H = 0, R = params.radius, P = 1;
+    // The line sits where a CSS border would: inside the box's edge, whatever
+    // border the page gives the box. An absolutely placed child starts inside
+    // the box's own border, so that border is subtracted; and the path runs
+    // half a stroke in, so the stroke covers the edge's outer stroke-width.
+    let W = 0, H = 0, R = params.radius, P = 1, inset = 0, drawnStroke = params.stroke;
     const resize = () => {
+      // Layout size, not getBoundingClientRect: that one is scaled by any
+      // transform on the way in (the chat sheet opens from 25%), and a
+      // transform doesn't fire the ResizeObserver, so the edge kept the
+      // small size until something else resized the box.
       const r = box.getBoundingClientRect();
-      W = r.width;
-      H = r.height;
-      R = Math.min(params.radius, H / 2, W / 2);
+      const cs = getComputedStyle(box);
+      drawnStroke = params.stroke;
+      inset = drawnStroke / 2;
+      // The computed size is exact (offsetWidth rounds to a whole pixel) and,
+      // like offsetWidth, a transform doesn't scale it.
+      const edge = (a, b) => (parseFloat(cs['border' + a + 'Width']) || 0) + (parseFloat(cs['border' + b + 'Width']) || 0)
+        + (parseFloat(cs['padding' + a]) || 0) + (parseFloat(cs['padding' + b]) || 0);
+      const outer = (size, a, b, fallback) => {
+        const v = parseFloat(cs[size]);
+        if (!v) return fallback;
+        return cs.boxSizing === 'border-box' ? v : v + edge(a, b);
+      };
+      W = Math.max(0, outer('width', 'Left', 'Right', box.offsetWidth || r.width) - 2 * inset);
+      H = Math.max(0, outer('height', 'Top', 'Bottom', box.offsetHeight || r.height) - 2 * inset);
+      R = Math.max(0, Math.min(params.radius - inset, H / 2, W / 2));
       P = 2 * (W + H - 4 * R) + 2 * Math.PI * R;
+      let x = -(parseFloat(cs.borderLeftWidth) || 0), y = -(parseFloat(cs.borderTopWidth) || 0);
+      if (host !== box) {
+        // Over a control: where it sits inside the parent's padding box,
+        // unscaled, so a transform on the way in doesn't move the line.
+        const hr = host.getBoundingClientRect(), hcs = getComputedStyle(host);
+        const scale = host.offsetWidth ? hr.width / host.offsetWidth : 1;
+        x = (r.left - hr.left) / (scale || 1) - (parseFloat(hcs.borderLeftWidth) || 0);
+        y = (r.top - hr.top) / (scale || 1) - (parseFloat(hcs.borderTopWidth) || 0);
+      }
+      svg.style.left = x - PAD + inset + 'px';
+      svg.style.top = y - PAD + inset + 'px';
       svg.setAttribute('width', W + PAD * 2);
       svg.setAttribute('height', H + PAD * 2);
     };
-    new ResizeObserver(resize).observe(box);
+    const sizes = new ResizeObserver(() => { resize(); wake(); });
+    sizes.observe(box);
+    if (host !== box) sizes.observe(host);
     resize();
+    let sizedRadius = params.radius;
 
     // A point s px clockwise round the edge from the end of the top-left
     // corner, with its outward normal.
@@ -257,6 +320,16 @@
     let drawToken = 0; // which draw-back is current
     const pieces = [];
     let running = true;
+    // The loop sleeps once nothing has moved for a few frames, so a page of
+    // resting fields costs nothing. Input, a new state, a resize or a params
+    // change wakes it.
+    let looping = false;
+    let quiet = 0; // frames in a row that drew the same thing
+    let lastSig = '';
+    function wake() {
+      quiet = 0;
+      if (running && !forced && !looping) { looping = true; requestAnimationFrame(frame); }
+    }
 
     const reps = (len) => Math.max(1, Math.round(P / len));
     const dist = (a, b) => {
@@ -331,15 +404,15 @@
     }
 
     function frame(now) {
-      if (!running) return;
-      if (!root.isConnected) { running = false; return; }
+      if (!running) { looping = false; return; }
+      if (!root.isConnected) { running = false; looping = false; return; }
       const p = params;
       const still = reduced.matches;
       const t = still ? 0 : (now - t0) / 1000;
       tNow = (now - t0) / 1000;
       sp.cloud.target = p.typing === 'cloud' && focused && state === 'typing' ? 1 : 0;
       puff *= 0.9;
-      if (p.radius !== R && Math.min(p.radius, H / 2, W / 2) !== R) resize();
+      if (p.radius !== sizedRadius || p.stroke !== drawnStroke) { sizedRadius = p.radius; resize(); }
 
       for (const k in sp) {
         const s = sp[k];
@@ -415,9 +488,17 @@
         path.style.opacity = sw * Math.pow(1 - k / tails.length, 1.6);
       });
 
+      // Sleep when this frame drew what the last one did and nothing is
+      // still due: a state's delayed start, its bounce, a handover, a ripple,
+      // the settle after a send, or pieces and ticks in the air.
+      const sig = d + main.style.stroke + main.style.strokeWidth + main.style.opacity + main.style.strokeDashoffset + sw.toFixed(3) + g.toFixed(3);
+      const due = hand || ripples.length || pieces.length || g > 0.001 || tNow - since < 1.5 || tNow - settleAt < 1.2;
+      quiet = sig === lastSig && !due ? quiet + 1 : 0;
+      lastSig = sig;
+      if (quiet >= 3) { looping = false; return; }
       requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
+    wake();
 
     // 'pieces': the outline's segments stand out from the edge, then fly,
     // spin, fall and fade. age < 0 hides them.
@@ -554,6 +635,7 @@
     // Draws the outline back in, from nothing to closed.
     function redraw() {
       hidden = false;
+      wake();
       if (reduced.matches) { draw = 1; return; }
       const start = performance.now();
       const token = ++drawToken;
@@ -563,6 +645,7 @@
         // Eases in and out: it gathers, draws, and settles closed.
         const k = Math.min(1, (now - start) / 750);
         draw = easeInOut(k);
+        wake();
         if (k < 1) requestAnimationFrame(tick);
         else settleAt = (now - t0) / 1000;
       };
@@ -579,12 +662,15 @@
     const api = {
       params,
       caret(x) {
+        x -= inset; // caretX is from the box's edge; the path starts inset
         follow.target = x;
         if (!follow.on) { follow.x = x; follow.on = true; }
+        wake();
       },
       key(x) {
         const p = params;
         puff = 1;
+        wake();
         if (x != null) api.caret(x);
         if (p.typing === 'follow') follow.v += p.followKick * 0.35;
         else if (p.typing === 'ripple' || p.typing === 'wave') {
@@ -596,8 +682,8 @@
           if (Math.abs(jig.x) < 1) { jig.n = 3 + Math.floor(Math.random() * 4); jig.ph = Math.random() * Math.PI * 2; }
         }
       },
-      focus(on) { focused = on; },
-      valid() { fixing = false; },
+      focus(on) { focused = on; wake(); },
+      valid() { fixing = false; wake(); },
       // Draw the outline in from nothing, as it does after a send.
       drawIn() { hidden = true; redraw(); },
       set(st) {
@@ -621,6 +707,7 @@
         }
         state = st;
         root.dataset.state = st;
+        wake();
         sp.wave.target = st === 'loading' && p.loading === 'wave' ? 1 : 0;
         sp.orbit.target = st === 'loading' && p.loading === 'orbit' ? 1 : 0;
         sp.spin.target = st === 'loading' && p.loading === 'spinner' ? 1 : 0;
@@ -632,21 +719,29 @@
         if (st === 'sent' && p.success === 'pieces') {
           // The outline gives way to its pieces once the beat is over.
           const beat = p.stateDelay * 1000;
-          hideTimer = setTimeout(() => { if (state === 'sent') { hidden = true; hand = null; } }, beat);
+          hideTimer = setTimeout(() => { if (state === 'sent') { hidden = true; hand = null; wake(); } }, beat);
           redrawTimer = setTimeout(() => { if (state === 'sent' || hidden) redraw(); }, reduced.matches ? 300 : beat + p.redrawAt * 1000);
         } else if (st === 'sent' && p.success !== 'ticks') {
-          pulseClass('is-popping', 600);
+          if (p.pop) pulseClass('is-popping', 600);
           if (p.success !== 'confetti') sunburst();
           if (p.success !== 'sunburst') confetti();
         }
       },
       get state() { return state; },
-      stop() { running = false; },
+      // True while the loop is drawing; false once the field is still.
+      get awake() { return looping; },
+      // The drawing, wherever it was put (in the box, or over a control).
+      get edge() { return svg; },
+      stop() { running = false; sizes.disconnect(); },
     };
     return api;
   }
 
   // ---------- enhance: the whole form, wired ----------
+  // Effects only, by default. It draws the line and moves it with the form's
+  // state, and leaves everything else as the page had it: no elements, no
+  // text, the browser's own validation, the value kept after a send, the
+  // field held still. Each of those is an option to turn on.
   const MESSAGES = {
     empty: 'Add your email address first.',
     invalid: '', // empty: the browser's own validationMessage
@@ -654,35 +749,61 @@
     sent: 'On its way.',
     failed: 'That didn’t go through. Try again.',
   };
+  const TEXT_CONTROL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]):not([type=range]):not([type=color]):not([type=file]), textarea';
+
+  // A parent that is only the field's frame: the control plus buttons or
+  // icons, no label and no words of its own. The line goes round that; any
+  // other parent (the form, a row with a label) and it goes round the control.
+  function isFrame(el, input, form) {
+    if (!el || el === form || el.tagName === 'LABEL' || el.tagName === 'FIELDSET') return false;
+    if (el.querySelectorAll(TEXT_CONTROL).length !== 1) return false;
+    return [...el.childNodes].every((n) => n === input
+      || (n.nodeType === 3 && !n.textContent.trim())
+      || n.nodeType === 8
+      || (n.nodeType === 1 && (/^(BUTTON|SVG|IMG)$/i.test(n.tagName) || n.getAttribute('aria-hidden') === 'true')));
+  }
 
   function enhance(form, options) {
     const opts = Object.assign({}, options);
-    const input = opts.input || form.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]), textarea');
+    const input = opts.input || form.querySelector(TEXT_CONTROL);
     if (!input) throw new Error('BorderField.enhance: no text input in this form.');
-    const box = opts.box || form.querySelector('.box') || input.parentElement;
+    const box = opts.box || form.querySelector('.box, .stateline-box') || (isFrame(input.parentElement, input, form) ? input.parentElement : input);
+    const bcs = getComputedStyle(box);
+    // Its own corner, unless one was asked for.
+    if (opts.radius == null) opts.radius = parseFloat(bcs.borderTopLeftRadius) || 0;
+    // The line takes the border's place: the colour goes, the width stays, so
+    // nothing moves. Put back on destroy.
+    const hadBorder = parseFloat(bcs.borderTopWidth) > 0;
+    const borderWas = box.style.borderColor;
+    if (hadBorder) box.style.borderColor = 'transparent';
+
     const described = input.getAttribute('aria-describedby');
     const message = opts.message || (described && document.getElementById(described.split(' ')[0])) || null;
-    const messages = Object.assign({}, MESSAGES, opts.messages);
+    // messages: true for the defaults, an object to word them; off otherwise.
+    const messages = opts.messages ? Object.assign({}, MESSAGES, opts.messages === true ? null : opts.messages) : null;
+    const validate = !!opts.validate; // our checks and messages in place of the browser's
+    const clearOnSent = !!opts.clearOnSent;
     const onSubmit = opts.onSubmit;
     const resetAfter = opts.resetAfter == null ? 2600 : opts.resetAfter;
-    ['input', 'box', 'message', 'messages', 'onSubmit', 'resetAfter'].forEach((k) => delete opts[k]);
+    ['input', 'box', 'message', 'messages', 'validate', 'clearOnSent', 'onSubmit', 'resetAfter'].forEach((k) => delete opts[k]);
 
     const field = create(form, Object.assign(opts, { box }));
     let busy = false;
     let timer = 0;
-    // The form keeps its rules; it just shows them through the border.
-    form.noValidate = true;
+    const noValidateWas = form.noValidate;
+    if (validate) form.noValidate = true;
 
     const say = (text, kind) => {
-      if (!message) return;
+      if (!messages || !message) return;
       message.textContent = text || '';
       message.dataset.state = kind || '';
     };
+    const wrong = () => { field.set('error'); input.setAttribute('aria-invalid', 'true'); };
     const caret = () => { if (document.activeElement === input) field.caret(caretX(input, box)); };
     const fromValue = () => {
       if (busy || field.state === 'sent') return;
-      if (field.state === 'error' && !input.checkValidity() && input.value && !field.params.soften) return;
-      if (input.checkValidity()) field.valid();
+      if (field.state === 'error' && !input.validity.valid && input.value && !field.params.soften) return;
+      if (input.validity.valid) field.valid();
       if (field.state === 'error') { input.removeAttribute('aria-invalid'); say(''); }
       field.set(input.value ? 'typing' : 'rest');
     };
@@ -694,20 +815,22 @@
       [input, 'keyup', caret],
       [input, 'click', caret],
       [document, 'selectionchange', caret],
+      // The browser's own check failed: show it on the line. Its message, its
+      // focus and its announcement are left to it.
+      [input, 'invalid', wrong],
       [form, 'reset', () => { clearTimeout(timer); busy = false; input.removeAttribute('aria-invalid'); say(''); field.set('rest'); }],
       [form, 'submit', async (e) => {
         if (busy) { e.preventDefault(); return; }
-        if (!input.checkValidity()) {
+        if (validate && !input.validity.valid) {
           e.preventDefault();
-          field.set('error');
-          input.setAttribute('aria-invalid', 'true');
-          say(input.value ? messages.invalid || input.validationMessage : messages.empty, 'error');
+          wrong();
+          say(input.value ? messages && (messages.invalid || input.validationMessage) : messages && messages.empty, 'error');
           input.focus();
           return;
         }
         input.removeAttribute('aria-invalid');
         field.set('loading');
-        say(messages.sending, 'loading');
+        say(messages && messages.sending, 'loading');
         // Without onSubmit it's a plain form: let it go where it was going.
         if (!onSubmit) return;
         e.preventDefault();
@@ -716,14 +839,14 @@
           await onSubmit(input.value, { form, input, field });
           busy = false;
           field.set('sent');
-          say(messages.sent, 'sent');
-          input.value = '';
+          say(messages && messages.sent, 'sent');
+          if (clearOnSent) input.value = '';
           clearTimeout(timer);
-          if (resetAfter) timer = setTimeout(() => { if (field.state === 'sent') { field.set('rest'); say(''); } }, resetAfter);
+          if (resetAfter) timer = setTimeout(() => { if (field.state === 'sent') { field.set(input.value ? 'typing' : 'rest'); say(''); } }, resetAfter);
         } catch (err) {
           busy = false;
           field.set('error');
-          say(messages.failed, 'error');
+          say(messages && messages.failed, 'error');
         }
       }],
     ];
@@ -734,11 +857,14 @@
       set: (state) => field.set(state),
       destroy() {
         listeners.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
+        clearTimeout(timer);
         field.stop();
-        const svg = box.querySelector('.edge');
-        if (svg) svg.remove();
+        field.edge.remove();
+        if (hadBorder) box.style.borderColor = borderWas;
+        input.removeAttribute('aria-invalid');
         form.classList.remove('bf-ready');
-        form.noValidate = false;
+        delete form.dataset.state;
+        form.noValidate = noValidateWas;
       },
     };
   }

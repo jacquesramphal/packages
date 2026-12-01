@@ -38,7 +38,7 @@
       { "key": "pulseRate", "label": "Pulses/s", "range": [0.2, 5, 0.1], "about": "pulse: pulses a second." },
       { "key": "errorBounce", "label": "Error swell", "range": [0, 20, 0.5], "about": "How far the whole border swells when an error lands, then springs back, px." },
       { "key": "soften", "label": "Soften on edit", "bool": true, "about": "Editing after an error drops the teeth but keeps the line red until the value is valid." },
-      { "key": "shake", "label": "Shake", "bool": true, "about": "Shake the form when an error lands." }
+      { "key": "shake", "label": "Shake", "bool": true, "about": "Shake the field when an error lands. Off by default: it moves the page's text." }
     ]},
     { "name": "Sent", "options": [
       { "key": "success", "label": "Style", "choices": ["pieces", "ticks", "both", "sunburst", "confetti"], "about": "What happens once it's sent. pieces: the outline flies apart and draws back. ticks: it turns into ticks and closes. both: sunburst and confetti." },
@@ -53,6 +53,7 @@
       { "key": "rayLength", "label": "Ray length", "range": [6, 90, 1], "about": "sunburst: length of each ray, px." },
       { "key": "raySpacing", "label": "Ray spacing", "range": [8, 80, 1], "about": "sunburst: distance between rays, px." },
       { "key": "confettiSpacing", "label": "Confetti spacing", "range": [6, 60, 1], "about": "confetti: distance between pieces, px." },
+      { "key": "pop", "label": "Pop", "bool": true, "about": "sunburst, confetti, both: scale the field as the send lands. Off by default: it moves the page's text." },
       { "key": "settle", "label": "Settle", "range": [0, 8, 0.25], "about": "How far the outline breathes out and back once it's whole again, px." }
     ]},
     { "name": "The line", "options": [
