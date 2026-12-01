@@ -1,4 +1,4 @@
-// Stateline patterns checks that run without a browser: every pattern draws
+// Loose Ends checks that run without a browser: every pattern draws
 // a still, presets resolve, and the lab runs this copy. Run: pnpm patterns:test
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log(`ok ${n} ${name}`); };
 // The lab check looks at the website that uses the package, so it only runs
 // inside that repo.
-const inSite = existsSync(new URL('../../public/lab/line-patterns/patterns.js', import.meta.url));
+const inSite = existsSync(new URL('../../public/lab/loose-ends/patterns.js', import.meta.url));
 const siteOk = (name, fn) => (inSite ? ok(name, fn) : console.log(`skip ${name} (not in the site repo)`));
 
 ok('patterns: every one draws a still, with a clear mask when asked', () => {
@@ -24,7 +24,7 @@ ok('patterns: every one draws a still, with a clear mask when asked', () => {
 });
 
 siteOk('the lab runs the package patterns, not a copy', () => {
-  const lab = readFileSync(new URL('../../public/lab/line-patterns/patterns.js', import.meta.url), 'utf8');
+  const lab = readFileSync(new URL('../../public/lab/loose-ends/patterns.js', import.meta.url), 'utf8');
   assert.equal(lab, readFileSync(new URL('./patterns.js', import.meta.url), 'utf8'));
 });
 

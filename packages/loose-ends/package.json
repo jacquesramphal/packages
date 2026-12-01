@@ -1,7 +1,6 @@
 {
-  "name": "@jacquesramphal/stateline-patterns",
+  "name": "@jacquesramphal/loose-ends",
   "version": "0.1.0",
-  "private": true,
   "description": "Line backgrounds made from Stateline's moves, by Jacques Ramphal: squiggles that wander, cross and react to the pointer, keep clear of text and hold still under reduced motion.",
   "license": "MIT",
   "author": {
@@ -11,12 +10,12 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jacquesramphal/packages.git",
-    "directory": "packages/stateline-patterns"
+    "directory": "packages/loose-ends"
   },
   "bugs": {
     "url": "https://github.com/jacquesramphal/packages/issues"
   },
-  "homepage": "https://ramphal.design/lab/line-patterns/",
+  "homepage": "https://ramphal.design/lab/loose-ends/",
   "main": "./patterns.js",
   "types": "./patterns.d.ts",
   "unpkg": "./patterns.js",

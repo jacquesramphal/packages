@@ -1,4 +1,4 @@
-// Types for @jacquesramphal/stateline-patterns, by Jacques Ramphal. MIT.
+// Types for @jacquesramphal/loose-ends, by Jacques Ramphal. MIT.
 
 export type PatternName =
   | 'travellers' | 'school' | 'horizon' | 'horizons' | 'islands'
@@ -6,8 +6,11 @@ export type PatternName =
 
 export type PresetName = 'calm' | 'lively' | 'fish' | 'chase' | 'wrinkle' | 'beside' | 'mixed' | 'big';
 
+/** A side, or a corner: a corner clears a quarter circle round it. */
+export type ClearSide = 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 export interface ClearOptions {
-  side?: 'left' | 'right' | 'top' | 'bottom';
+  side?: ClearSide;
   /** Share of the width (or height) kept empty, 0 to 1. Default 0.42. */
   size?: number;
   /** Share over which the lines fade back in. Default 0.14; 0 is a hard edge with no fade. */
@@ -51,7 +54,7 @@ export interface PatternOptions {
   /** Finger drags: 'horizontal' (default; the page still scrolls up and down), true (every direction, for full-screen use), or false. */
   drag?: 'horizontal' | boolean;
   /** Keep part empty for text: a side, or { side, size, feather }. */
-  clear?: 'left' | 'right' | 'top' | 'bottom' | ClearOptions | null;
+  clear?: ClearSide | ClearOptions | null;
   /** Flow round shapes: 'text' (each line of text inside the element), a selector, or elements. Works with clear. */
   avoid?: 'text' | string | Element | Element[] | null;
   /** px kept round each shape. Default 14. */
@@ -78,7 +81,7 @@ export interface MountedPattern {
   destroy(): void;
 }
 
-declare const StatelinePatterns: {
+declare const LooseEnds: {
   /** Draws into a canvas, or adds one filling any element. */
   mount(target: HTMLCanvasElement | HTMLElement, options?: PatternOptions): MountedPattern;
   /** A still as an SVG string, for a CSS background or a file. Works in Node. */
@@ -88,5 +91,5 @@ declare const StatelinePatterns: {
   readonly PRESETS: Record<PresetName, PatternOptions>;
 };
 
-export default StatelinePatterns;
-export as namespace StatelinePatterns;
+export default LooseEnds;
+export as namespace LooseEnds;

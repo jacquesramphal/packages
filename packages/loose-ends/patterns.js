@@ -1,16 +1,16 @@
-/* Stateline patterns: backgrounds made of the field's own moves, with no form.
- * By Jacques Ramphal · https://ramphal.design/lab/line-patterns/ · MIT
+/* Loose Ends: backgrounds made of the field's own moves, with no form.
+ * By Jacques Ramphal · https://ramphal.design/lab/loose-ends/ · MIT
  *
  * The swell that follows the caret, the hand-drawn jag of an error, the wave
  * that runs round while it sends, and the pieces it flies apart into, drawn
  * as loose lines: squiggling travellers, a school, horizons, islands, strands, waves,
  * pieces, contours and loops.
  *
- *   const bg = StatelinePatterns.mount(canvasOrElement, { pattern: 'travellers' });
+ *   const bg = LooseEnds.mount(canvasOrElement, { pattern: 'travellers' });
  *   bg.set({ pointer: 'chase' });   // change anything live
  *   bg.destroy();
  *
- *   StatelinePatterns.svg('horizons', { width: 1200, height: 630 })  // a still, as SVG
+ *   LooseEnds.svg('horizons', { width: 1200, height: 630 })  // a still, as SVG
  *
  * Smart defaults: the ink is the element's text colour (currentColor) and
  * follows the theme; the number of lines scales with the area; under
@@ -20,7 +20,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.StatelinePatterns = api;
+  else { root.LooseEnds = api; root.StatelinePatterns = api; } // the old name keeps working
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
@@ -397,8 +397,9 @@
       const rand = rng(61), size = sizer(rand, o);
       const parts = sized((W, H, o) => {
         const side = o.clear ? (typeof o.clear === 'string' ? o.clear : o.clear.side || 'left') : null;
-        const x0 = side === 'left' ? 0.5 : 0, x1 = side === 'right' ? 0.5 : 1;
-        const y0 = side === 'top' ? 0.5 : 0, y1 = side === 'bottom' ? 0.5 : 1;
+        const has = (s) => !!side && side.split('-').includes(s);
+        const x0 = has('left') ? 0.5 : 0, x1 = has('right') ? 0.5 : 1;
+        const y0 = has('top') ? 0.5 : 0, y1 = has('bottom') ? 0.5 : 1;
         return Array.from({ length: count(7, o) }, (_, i) => {
           const z = size(), dir = i % 2 ? 1 : -1;
           // Half lean each way so they cross; centres sit inside the box.
@@ -461,7 +462,17 @@
     },
     loops: (o) => {
       const rand = rng(7), size = sizer(rand, o);
-      const D = Array.from({ length: count(9 / o.scale, o) }, () => ({ x: rand(), y: rand(), r: (40 + rand() * 120) * size().h, rot: rand() * TAU, sp: (rand() - 0.5) * 0.2, lw: 1.3 + rand() * 1.2, ecc: 0.55 + rand() * 0.4 }));
+      // Variance gives each loop its own wobble, lobes and squash, not only
+      // its size (radii already vary a lot, so size alone barely shows). From
+      // a seed of their own, so at variance 0 the loops are what they were.
+      const vary = rng(71), v = o.variance;
+      const D = Array.from({ length: count(9 / o.scale, o) }, () => {
+        const d = { x: rand(), y: rand(), r: (40 + rand() * 120) * size().h, rot: rand() * TAU, sp: (rand() - 0.5) * 0.2, lw: 1.3 + rand() * 1.2, ecc: 0.55 + rand() * 0.4 };
+        d.amp = 0.05 * (1 + v * vary() * 5);
+        d.lobes = 3 + Math.round(v * vary() * 5);
+        d.ecc = Math.max(0.25, d.ecc - v * vary() * 0.35);
+        return d;
+      });
       return (p, W, H, t) => {
         const caret = { x: W * (0.5 + 0.42 * Math.sin(t * 0.37)), y: H * (0.5 + 0.38 * Math.sin(t * 0.53 + 1)) };
         D.forEach((c) => {
@@ -469,7 +480,7 @@
           const cx = c.x * W, cy = c.y * H;
           for (let i = 0; i <= 180; i++) {
             const th = (i / 180) * TAU, an = th + c.rot + t * c.sp;
-            let r = c.r * (1 + 0.05 * Math.sin(th * 3 * o.frequency + c.rot + t * 0.7) + 0.03 * Math.sin(th * 5 * o.frequency - t * 0.5));
+            let r = c.r * (1 + c.amp * Math.sin(th * c.lobes * o.frequency + c.rot + t * 0.7) + 0.03 * Math.sin(th * 5 * o.frequency - t * 0.5));
             r += 18 * o.scale * gauss(Math.hypot(cx + Math.cos(an) * r - caret.x, cy + Math.sin(an) * r * c.ecc - caret.y) / 90);
             const X = cx + Math.cos(an) * r, Y = cy + Math.sin(an) * r * c.ecc;
             i ? p.lineTo(X, Y) : p.moveTo(X, Y);
@@ -503,7 +514,7 @@
     ripple: true,       // a tap or click sends out a ripple that clears the lines
     drag: 'horizontal', // finger drags: 'horizontal' (the page still scrolls up and down), true (all ways), false
     bleed: 0,           // px the drawing runs past the element's edges (the element must not clip)
-    clear: null,        // keep part empty for text: 'left' | 'right' | 'top' | 'bottom' | { side, size, feather }
+    clear: null,        // keep part empty for text: 'left' | 'right' | 'top' | 'bottom', a corner ('top-left' | 'top-right' | 'bottom-left' | 'bottom-right') | { side, size, feather }
     avoid: null,        // flow round shapes: 'text' (the text inside the element), a selector, or elements
     avoidPadding: 14,   // px kept round each shape
     avoidStyle: 'break', // 'break': lines stop at the shape and pick up past it; 'bend': they bend round it
@@ -535,7 +546,15 @@
   // edge 'break': no fade and no cut. Each line simply ends where it reaches
   // the cleared side, so the ends make a natural edge. The boundary leans by
   // `slant` degrees and wavers a little, so the ends don't line up like a ruler.
+  // A corner clears a quarter circle round it, its radius `size` of the
+  // longer side, so a block of text in a corner gets room on both its edges.
+  const CORNERS = { 'top-left': [0, 0], 'top-right': [1, 0], 'bottom-left': [0, 1], 'bottom-right': [1, 1] };
   function inClear(c, W, H, x, y) {
+    const corner = CORNERS[c.side];
+    if (corner) {
+      const a = Math.atan2(y - corner[1] * H, x - corner[0] * W);
+      return Math.hypot(x - corner[0] * W, y - corner[1] * H) < c.size * Math.max(W, H) + Math.sin(a * 9) * 6 + Math.sin(a * 23) * 3;
+    }
     const t = Math.tan((c.slant * Math.PI) / 180);
     if (c.side === 'left' || c.side === 'right') {
       const b = c.size * W + (y - H / 2) * t + Math.sin(y / 41) * 6 + Math.sin(y / 17) * 3;
@@ -546,6 +565,12 @@
   }
   // The cleared side, as a gradient from fully clear to fully drawn.
   const clearBox = (c, W, H) => {
+    const corner = CORNERS[c.side];
+    if (corner) {
+      // A ring from fully clear (a) to fully drawn (b), round the corner.
+      const len = Math.max(W, H), a = c.size * len;
+      return { corner: true, cx: corner[0] * W, cy: corner[1] * H, a, b: Math.max(a + 0.5, (c.size + c.feather) * len), fill: [0, 0, W, H] };
+    }
     const s = c.side, horiz = s === 'left' || s === 'right', len = horiz ? W : H;
     const a = c.size * len, b = (c.size + c.feather) * len;
     const from = s === 'left' || s === 'top' ? a : len - a, to = s === 'left' || s === 'top' ? b : len - b;
@@ -705,7 +730,8 @@
         // so it's a solid fill instead.
         const b = clearBox(c, W, H);
         let fill = 'rgba(0,0,0,1)';
-        if (c.feather > 0) { fill = ctx.createLinearGradient(b.x0, b.y0, b.x1, b.y1); fill.addColorStop(0, 'rgba(0,0,0,1)'); fill.addColorStop(1, 'rgba(0,0,0,0)'); }
+        if (b.corner) { fill = ctx.createRadialGradient(b.cx, b.cy, b.a, b.cx, b.cy, b.b); fill.addColorStop(0, 'rgba(0,0,0,1)'); fill.addColorStop(1, 'rgba(0,0,0,0)'); }
+        else if (c.feather > 0) { fill = ctx.createLinearGradient(b.x0, b.y0, b.x1, b.y1); fill.addColorStop(0, 'rgba(0,0,0,1)'); fill.addColorStop(1, 'rgba(0,0,0,0)'); }
         ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = fill; ctx.fillRect(...b.fill);
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -825,8 +851,11 @@
     let defs = '', mask = '';
     if (c && c.edge !== 'break') {
       const b = clearBox(c, W, H);
-      defs = `<defs><linearGradient id="sl-fade" gradientUnits="userSpaceOnUse" x1="${b.x0}" y1="${b.y0}" x2="${b.x1}" y2="${b.y1}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`
-        + `<mask id="sl-clear"><rect width="${W}" height="${H}" fill="#fff"/><rect x="${b.fill[0]}" y="${b.fill[1]}" width="${b.fill[2]}" height="${b.fill[3]}" fill="${c.feather > 0 ? 'url(#sl-fade)' : '#000'}"/></mask></defs>`;
+      const fade = b.corner
+        ? `<radialGradient id="sl-fade" gradientUnits="userSpaceOnUse" cx="${b.cx}" cy="${b.cy}" r="${b.b}"><stop offset="${b.a / b.b}" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient>`
+        : `<linearGradient id="sl-fade" gradientUnits="userSpaceOnUse" x1="${b.x0}" y1="${b.y0}" x2="${b.x1}" y2="${b.y1}"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>`;
+      defs = `<defs>${fade}`
+        + `<mask id="sl-clear"><rect width="${W}" height="${H}" fill="#fff"/><rect x="${b.fill[0]}" y="${b.fill[1]}" width="${b.fill[2]}" height="${b.fill[3]}" fill="${b.corner || c.feather > 0 ? 'url(#sl-fade)' : '#000'}"/></mask></defs>`;
       mask = ' mask="url(#sl-clear)"';
     }
     const bg = o.bg ? `<rect width="${W}" height="${H}" fill="${o.bg}"/>` : '';

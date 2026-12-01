@@ -1,17 +1,20 @@
-# Stateline patterns
+# Loose Ends
 
-Line backgrounds made from [Stateline](../stateline)'s moves, by [Jacques Ramphal](https://ramphal.design).
+Line backgrounds made from [Stateline](https://www.npmjs.com/package/@jacquesramphal/stateline)'s moves, by [Jacques Ramphal](https://ramphal.design).
 
-**Not published yet.** This package is marked private while the patterns settle. The site uses it from the workspace (the featured Labs card on home, the [line patterns lab](https://ramphal.design/lab/line-patterns/) and `/lab/cards`), so it can be tried and reviewed without going to npm. [PUBLISHING.md](PUBLISHING.md) has what's left and how to release it.
+[npm](https://www.npmjs.com/package/@jacquesramphal/loose-ends) · [source](https://github.com/jacquesramphal/packages/tree/main/packages/loose-ends) · [lab](https://ramphal.design/lab/loose-ends/)
 
+```sh
+npm install @jacquesramphal/loose-ends
+```
 
-The same moves, as backgrounds with no form: the swell, the jag, the wave and the pieces, drawn as loose lines. Squiggling travellers wander with Brownian motion, horizon lines rise into the field and settle back (inspired by Osvaldo Cavandoli's *La Linea*), and they can chase, flee, rub or wrinkle under the pointer. Play with every one in the [lab](https://ramphal.design/lab/line-patterns/).
+The same moves, as backgrounds with no form: the swell, the jag, the wave and the pieces, drawn as loose lines. Squiggling travellers wander with Brownian motion, horizon lines rise into the field and settle back (inspired by Osvaldo Cavandoli's *La Linea*), and they can chase, flee, rub or wrinkle under the pointer. Play with every one in the [lab](https://ramphal.design/lab/loose-ends/).
 
 ```js
-import StatelinePatterns from '@jacquesramphal/stateline-patterns';
+import LooseEnds from '@jacquesramphal/loose-ends';
 
 // Fills any element (it adds a canvas behind its content), or draws into a canvas.
-const bg = StatelinePatterns.mount(document.querySelector('.hero'), {
+const bg = LooseEnds.mount(document.querySelector('.hero'), {
   pattern: 'travellers',
   pointer: 'chase',
   clear: 'left',       // keep the left side empty for text
@@ -20,7 +23,7 @@ bg.set({ pattern: 'horizons' });  // change anything live
 bg.destroy();
 ```
 
-Without a bundler: `<script src="https://cdn.jsdelivr.net/npm/@jacquesramphal/stateline-patterns@0/patterns.js"></script>` sets `window.StatelinePatterns`.
+Without a bundler: `<script src="https://cdn.jsdelivr.net/npm/@jacquesramphal/loose-ends@0/patterns.js"></script>` sets `window.LooseEnds`.
 
 **Smart defaults.** The ink is the element's text colour and follows the theme. The number of lines scales with the area. Under `prefers-reduced-motion` it draws one still frame. It pauses offscreen. Hover effects follow a mouse; on a phone, a tap sends a ripple and pressing and dragging a finger moves the lines, without blocking the page's scroll.
 
@@ -59,7 +62,7 @@ Without a bundler: `<script src="https://cdn.jsdelivr.net/npm/@jacquesramphal/st
 | `ripple` | `true` | A tap or click sends out a ripple that clears the lines |
 | `bleed` | `0` | px the drawing runs past the element's edges, where the element doesn't clip |
 | `drag` | `'horizontal'` | Finger drags move the lines: `'horizontal'` keeps vertical scrolling, `true` takes every direction (full screen), `false` none |
-| `clear` | none | `'left'`, `'right'`, `'top'`, `'bottom'`, or `{ side, size: 0.42, feather: 0.14 }`. `feather: 0` clears with a hard edge and no fade. `edge: 'break'` ends each line where it reaches the side instead, a natural edge with no fade or cut, and `slant` leans it (lattice follows its own angle) |
+| `clear` | none | `'left'`, `'right'`, `'top'`, `'bottom'`, a corner (`'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`, a quarter circle `size` of the longer side across), or `{ side, size: 0.42, feather: 0.14 }`. `feather: 0` clears with a hard edge and no fade. `edge: 'break'` ends each line where it reaches the side instead, a natural edge with no fade or cut, and `slant` leans it (lattice follows its own angle) |
 | `avoid` | none | Flow round shapes: `'text'` (each line of text inside the element), a selector, or elements. Lines bend round them and travellers steer round them. Use with `clear` or on its own |
 | `avoidPadding` | `14` | px kept round each shape |
 | `avoidStyle` | `'break'` | `'break'`: lines stop at a shape and pick up past it. `'bend'`: they bend round it |
@@ -67,7 +70,7 @@ Without a bundler: `<script src="https://cdn.jsdelivr.net/npm/@jacquesramphal/st
 | `still` | `false` | One frame, no animation |
 | `time` | `3.2` | Which moment a still shows |
 
-**Stills.** `StatelinePatterns.svg('horizons', { width: 1200, height: 630, ink: '#38211c' })` returns the frame as an SVG string, for a CSS background or a file, and works in Node. Every pattern's still is in the lab's [stills folder](https://ramphal.design/lab/line-patterns/stills/travellers-light.svg).
+**Stills.** `LooseEnds.svg('horizons', { width: 1200, height: 630, ink: '#38211c' })` returns the frame as an SVG string, for a CSS background or a file, and works in Node. Every pattern's still is in the lab's [stills folder](https://ramphal.design/lab/loose-ends/stills/travellers-light.svg).
 
 ## Licence
 
