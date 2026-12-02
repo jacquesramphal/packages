@@ -40,7 +40,21 @@ ok('the essay look is the default', () => {
   assert.equal(d.error, 'drawn');
   assert.equal(d.loading, 'orbit');
   assert.equal(d.success, 'pieces');
-  assert.equal(d.suggest, true);
+});
+
+// Stateline adds effects, not content: by default no text, no "did you
+// mean", no moving the field, and the corner comes from the field's own CSS.
+// Each is an option to turn on. This pins those defaults so a later change
+// can't turn one back on by accident.
+// Expected: suggest off; shake and pop off in both packages; no radius in
+// Stateline's defaults (border-field reads the box's own).
+ok('effects only by default', () => {
+  const BorderField = require('../border-field/border-field.js');
+  assert.equal(Stateline.DEFAULTS.suggest, false);
+  assert.equal(Stateline.DEFAULTS.shake, false);
+  assert.ok(!('radius' in Stateline.DEFAULTS), 'radius');
+  assert.equal(BorderField.DEFAULTS.shake, false);
+  assert.equal(BorderField.DEFAULTS.pop, false);
 });
 
 siteOk('the site uses the package, not a copy', () => {

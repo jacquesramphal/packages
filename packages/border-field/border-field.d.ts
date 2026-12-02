@@ -47,7 +47,10 @@ export interface BorderFieldParams {
   jagLength?: number;
   pulseAmp?: number;
   pulseRate?: number;
+  /** Move the field itself when an error lands. Off by default: it moves the page's text. */
   shake?: boolean;
+  /** Scale the field when a send lands ('sunburst', 'confetti', 'both'). Off by default. */
+  pop?: boolean;
   springRate?: number;
   springBounce?: number;
   drawnHit?: number;
@@ -102,6 +105,11 @@ export interface BorderFieldEngine {
   valid(): void;
   /** Draw the outline in from nothing. */
   drawIn(): void;
+  /** True while the loop is drawing; false once the field has gone still and the loop sleeps. */
+  readonly awake: boolean;
+  /** The aria-hidden svg the line is drawn in. */
+  readonly edge: SVGSVGElement;
+  /** Stops drawing and watching for size changes. */
   stop(): void;
 }
 
@@ -120,7 +128,18 @@ export interface BorderFieldEnhanceOptions extends BorderFieldCreateOptions {
   input?: HTMLInputElement | HTMLTextAreaElement;
   /** Where messages go. Defaults to the input's aria-describedby target. */
   message?: HTMLElement;
-  messages?: BorderFieldMessages;
+  /**
+   * Write status text into `message`. Off by default: the field adds no text.
+   * true uses the built-in wording; an object words them yourself.
+   */
+  messages?: boolean | BorderFieldMessages;
+  /**
+   * Check the field ourselves and show errors on the line and in `message`,
+   * in place of the browser's bubble (sets novalidate). Off by default.
+   */
+  validate?: boolean;
+  /** Empty the field after a successful send. Off by default. */
+  clearOnSent?: boolean;
   /**
    * Send it yourself. Resolve for sent, reject for failed. Without it the
    * form submits natively once it's valid.
@@ -136,7 +155,7 @@ export interface BorderFieldEnhanceOptions extends BorderFieldCreateOptions {
 export interface BorderFieldEnhanced {
   field: BorderFieldEngine;
   set(state: BorderFieldState): void;
-  /** Removes the outline and every listener, and gives the form back its own validation. */
+  /** Removes the outline and every listener, and puts back the border colour and validation it changed. */
   destroy(): void;
 }
 

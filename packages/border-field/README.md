@@ -4,7 +4,7 @@
 
 An input whose outline is its state. While you type, the border swells over the letter you're on and follows it. While the form sends, a wave runs round it. When the input is wrong, it goes jagged. When it's sent, the border bursts into a sunburst and confetti made of the line itself.
 
-It's still a real form. The browser's own validation decides what's wrong (`type="email"`, `required`, `pattern`), the label and the message stay as they are, and without JavaScript, or without an `onSubmit`, the form submits the way it always did. The script draws an SVG over the field and redraws it every frame. It has no dependencies and is about 18 KB unminified.
+It's still a real form. The browser's own validation decides what's wrong (`type="email"`, `required`, `pattern`), the label and the message stay as they are (it adds no text and no wrapper), and without JavaScript, or without an `onSubmit`, the form submits the way it always did. The script draws an SVG over the field and redraws it every frame. It has no dependencies and is about 18 KB unminified.
 
 Play with every setting in the [sandbox](https://ramphal.design/lab/expressive-forms/sandbox.html), or see the [lab](https://ramphal.design/lab/expressive-forms/).
 
@@ -87,7 +87,8 @@ Pass any of these to `enhance` or `create`. The defaults are in `BorderField.DEF
 | `followAmp`, `followWidth`, `followKick`, `followEase` | `4`, `28`, `5`, `0.2` | The typing swell |
 | `waveAmp`, `waveLength`, `waveSpeed` | `10`, `52`, `150` | The loading wave |
 | `spinLength`, `spinSpeed` | `0.035`, `0.7` | The spinner's length (share of the outline) and laps a second |
-| `jagAmp`, `jagLength`, `shake` | `12`, `22`, `true` | The error teeth |
+| `jagAmp`, `jagLength` | `12`, `22` | The error teeth |
+| `shake`, `pop` | `false`, `false` | Move the field itself as an error or a send lands. Off by default, since it moves the page's text |
 | `pulseAmp`, `pulseRate` | `10`, `1.4` | The error pulse |
 | `rayLength`, `raySpacing`, `confettiSpacing` | `38`, `22`, `14` | The success burst |
 
@@ -96,11 +97,13 @@ Pass any of these to `enhance` or `create`. The defaults are in `BorderField.DEF
 | Option | What it does |
 |---|---|
 | `onSubmit(value, { form, input, field })` | Send it yourself. Resolve for sent, reject for failed. |
-| `messages` | `{ empty, invalid, sending, sent, failed }`. `invalid` left empty uses the browser's own message. |
+| `messages` | Off by default. `true` writes the built-in status text into `message`, or word it with `{ empty, invalid, sending, sent, failed }`; `invalid` left empty uses the browser's own message. |
+| `validate` | Off by default. `true` checks the field ourselves (sets `novalidate`) in place of the browser's bubble. |
+| `clearOnSent` | Off by default. `true` empties the field after a send. |
 | `input`, `box`, `message` | Elements, when the defaults don't find the right ones |
 | `resetAfter` | Ms after sent before it goes back to rest. `0` stays sent. Default `2600`. |
 
-It returns `{ field, set(state), destroy() }`. `destroy` removes the outline and the listeners and gives the form back its own validation.
+It returns `{ field, set(state), destroy() }`. `destroy` removes the outline and the listeners and puts back the border colour and validation it changed.
 
 ## The engine on its own
 

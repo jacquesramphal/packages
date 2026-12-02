@@ -64,18 +64,21 @@
     error: 'drawn', uniformity: 0, jagLength: 18, drawnHit: 9, drawnRest: 4.5, soften: true, shake: false, errorBounce: 7,
     loading: 'orbit', waveAmp: 6, waveLength: 22,
     success: 'pieces',
-    stroke: 2, radius: 8, focusStroke: 0,
-    suggest: true,
+    stroke: 2, focusStroke: 0,
+    suggest: false,
   };
+  // The corner follows the field's own CSS (border-field reads it), so no
+  // radius here.
 
-  // suggest (on by default) asks "Did you mean …?" on send when the domain
-  // looks like a typo (you@gmial.com). The first send stops and asks;
-  // clicking the suggestion fixes the address, and sending again as typed
-  // goes through. suggest: false turns it off.
+  // Effects only by default, like border-field's enhance: no text, no
+  // elements. suggest: true asks "Did you mean …?" on send when the domain
+  // looks like a typo (you@gmial.com), in the message element, with a button
+  // to take it. The first send stops and asks; clicking the suggestion fixes
+  // the address, and sending again as typed goes through.
   function field(form, options) {
     if (!BorderField) throw new Error('Stateline.field needs @jacquesramphal/border-field (in a page, load border-field.js before stateline.js).');
     const plain = options && options.look === 'plain';
-    const opts = Object.assign({}, plain ? { suggest: true } : DEFAULTS, options);
+    const opts = Object.assign({}, plain ? {} : DEFAULTS, options);
     const onState = opts.onState;
     const suggest = opts.suggest;
     ['look', 'onState', 'suggest'].forEach((k) => delete opts[k]);
@@ -165,6 +168,9 @@
     + ':where(.stateline-field__label){margin:0 0 20px;opacity:.88}'
     + ':where(.stateline-box){box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:57px;padding:0 12px 0 20px;border:2px solid currentColor;border-radius:8px}'
     + '.stateline-field.bf-ready .stateline-box{border-color:transparent}'
+    // The input inside drops its own outline (below), so the frame shows
+    // keyboard focus instead: never a field with no focus indicator.
+    + '.stateline-field .stateline-box:has(.stateline-field__input:focus-visible){outline:2px solid currentColor;outline-offset:3px}'
     // Portable: the parts that make the look are guarded against a page's
     // own form styles. Pages commonly set input:focus { outline },
     // input:required:valid { background } and p { color !important }. The

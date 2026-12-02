@@ -4,9 +4,9 @@
 
 Form fields whose border is their state, by [Jacques Ramphal](https://ramphal.design).
 
-While you type, the border follows the caret, and when the address is wrong it goes jagged and trembles. While it sends a wave circles it, and once it's sent the outline flies apart round a check. If the domain looks like a typo it asks "Did you mean you@gmail.com?" before it sends. The checkbox squashes when you press it and draws its tick in.
+While you type, the border follows the caret, and when the address is wrong it goes jagged and red. While it sends a wave circles it, and once it's sent the outline flies apart. The checkbox squashes when you press it and draws its tick in.
 
-Every element enhances a real one. The native input stays in the page, so keyboards, screen readers, autofill and plain form submission keep working. Take the script away and it's an ordinary form.
+Every element enhances a real one, and adds effects, not content: no text, no wrapper round the field, and the form behaves as it did. Messages, "did you mean", our own validation and moving the field are each an option to turn on. The native input stays in the page, so keyboards, screen readers, autofill and plain form submission keep working. Take the script away and it's an ordinary form.
 
 It came out of an essay, [Make it pop](https://ramphal.design/doc/make-it-pop), about what that note from a client actually asks for. You can try every setting in the [sandbox](https://ramphal.design/lab/field).
 
@@ -49,7 +49,7 @@ Paste this into a pen's HTML. It loads the published package from jsDelivr, so t
 
 ## The field
 
-Start with a normal form. The outline is drawn round `.box`, and messages go to the element the input's `aria-describedby` points at.
+Start with a normal form. The outline is drawn round `.box`, or round the input itself when there isn't one. The browser's own validation says what's wrong, in its own words.
 
 ```html
 <form action="/subscribe" method="post">
@@ -73,7 +73,9 @@ When `onSubmit` resolves, the field shows sent. When it rejects, it shows the er
 
 The defaults are the look from the essay. The swell follows the caret. A wrong address lands as a hand-drawn red jag that swells, settles and stays red while it's fixed. The send circles the field, and sent flies the outline apart. They're in `Stateline.DEFAULTS`, any option overrides one, and `look: 'plain'` starts from border-field's own defaults instead.
 
-"Did you mean" is on by default. The first send stops and asks, clicking the suggestion fixes the address, and sending again as typed goes through. Nothing is flagged while someone is still typing. It's plain string distance against a list of common domains. Pass your own function as `suggest`, or `suggest: false` to turn it off.
+Turn on `suggest: true` for "Did you mean". It writes the question and a button into the element the input's `aria-describedby` points at. The first send stops and asks, clicking the suggestion fixes the address, and sending again as typed goes through. Nothing is flagged while someone is still typing. It's plain string distance against a list of common domains. Pass your own function as `suggest` to use your own list.
+
+For status text of your own wording, pass `messages`: `true` for the built-in lines, or `{ empty, invalid, sending, sent, failed }`. They go in the same element. `validate: true` puts our check and messages in place of the browser's bubble, and `clearOnSent: true` empties the field after a send.
 
 Give the box a plain border so the field looks right before the script loads. The form gets `bf-ready` once the outline takes over:
 
@@ -148,7 +150,7 @@ They work with server rendering (Next, Nuxt) and enhance once they're in the bro
 
 | Vue | React | Default | |
 |---|---|---|---|
-| `v-model` | `value` + `onValueChange` (or `defaultValue`) | `''` | The address. A send clears it |
+| `v-model` | `value` + `onValueChange` (or `defaultValue`) | `''` | The address. Kept after a send unless `options.clearOnSent` |
 | `@state` | `onStateChange` | | `rest`, `typing`, `loading`, `error` or `sent` |
 | `on-submit` | `onSubmit` | none | `(value) => Promise`. Resolve for sent, reject for the error. Without it the form submits natively |
 | `label` | `label` | `'Email address'` | |
@@ -159,8 +161,8 @@ They work with server rendering (Next, Nuxt) and enhance once they're in the bro
 | `arrow` | `arrow` | `true` | An arrow icon in the button |
 | `hint` | `hint` | `''` | A line under the field |
 | `action`, `method` | same | none, `'post'` | For a native submit |
-| `messages` | `messages` | | `{ empty, invalid, sending, sent, failed }` |
-| `suggest` | `suggest` | `true` | "Did you mean", or your own function |
+| `messages` | `messages` | off | `true` for the built-in status text, or `{ empty, invalid, sending, sent, failed }` |
+| `suggest` | `suggest` | `false` | "Did you mean", or your own function |
 | `look` | `look` | `'essay'` | `'plain'` for border-field's own defaults |
 | `options` | `options` | `{}` | Any border-field option: `typing`, `error`, `loading`, `success`, `stroke`, `radius`… |
 | `unstyled` | `unstyled` | `false` | Skip the default styles |
@@ -207,9 +209,11 @@ Pass any of these to `Stateline.field(form, { … })`, or as `options` to the Vu
 | Option | Default | |
 |---|---|---|
 | `onSubmit` | none | `(value, { form, input, field }) => Promise`. Resolve for sent, reject for the error. Without it the form submits natively once it's valid. |
-| `suggest` | `true` | "Did you mean" on send. `false` turns it off, or pass `(value) => ({ address, local, domain }) \| null`. |
+| `suggest` | `false` | "Did you mean" on send, as text and a button in the message element. `true` for the built-in list, or pass `(value) => ({ address, local, domain }) \| null`. |
 | `look` | `'essay'` | `'plain'` starts from border-field's defaults instead of the essay's. |
-| `messages` | | `{ empty, invalid, sending, sent, failed }`. `invalid: ''` uses the browser's own message. |
+| `messages` | off | Status text in the message element. `true` for the built-in lines, or `{ empty, invalid, sending, sent, failed }`; `invalid: ''` uses the browser's own message. |
+| `validate` | `false` | Check the field ourselves (sets `novalidate`) and show the error on the line and in `messages`, in place of the browser's bubble. |
+| `clearOnSent` | `false` | Empty the field after a successful send. |
 | `onState` | none | `(state) => void` on every change: `rest`, `typing`, `loading`, `error`, `sent`. |
 | `resetAfter` | `2600` | ms after sent before it goes back to rest. `0` stays sent. |
 | `input`, `box`, `message` | found in the form | The input to watch, the element the outline is drawn round, where messages go. |
@@ -262,7 +266,7 @@ Pass any of these to `Stateline.field(form, { … })`, or as `options` to the Vu
 | `pulseRate` | 0.2 to 5 | `1.4` |  | pulse: pulses a second. |
 | `errorBounce` | 0 to 20 | `7` |  | How far the whole border swells when an error lands, then springs back, px. |
 | `soften` | boolean | `true` | `false` | Editing after an error drops the teeth but keeps the line red until the value is valid. |
-| `shake` | boolean | `false` | `true` | Shake the form when an error lands. |
+| `shake` | boolean | `false` |  | Shake the field when an error lands. Off by default: it moves the page's text. |
 
 #### Sent
 
@@ -280,6 +284,7 @@ Pass any of these to `Stateline.field(form, { … })`, or as `options` to the Vu
 | `rayLength` | 6 to 90 | `38` |  | sunburst: length of each ray, px. |
 | `raySpacing` | 8 to 80 | `22` |  | sunburst: distance between rays, px. |
 | `confettiSpacing` | 6 to 60 | `14` |  | confetti: distance between pieces, px. |
+| `pop` | boolean | `false` |  | sunburst, confetti, both: scale the field as the send lands. Off by default: it moves the page's text. |
 | `settle` | 0 to 8 | `0` |  | How far the outline breathes out and back once it's whole again, px. |
 
 #### The line
@@ -287,7 +292,7 @@ Pass any of these to `Stateline.field(form, { … })`, or as `options` to the Vu
 | Option | Values | Default | Plain | |
 |---|---|---|---|---|
 | `stroke` | 1 to 8 | `2` | `3` | Line width, px. |
-| `radius` | 0 to 34 | `8` | `16` | Corner radius, px. |
+| `radius` | 0 to 34 | `16` |  | Corner radius, px. |
 | `focusStroke` | 0 to 4 | `0` | `1.5` | Added to the line width while the field has focus, px. 0 turns it off. |
 | `uniformity` | 0 to 1 | `0` | `1` | 1: every tooth, bump and piece alike. 0: hand-drawn. |
 
@@ -307,15 +312,17 @@ Pass any of these to `Stateline.field(form, { … })`, or as `options` to the Vu
 
 - **Text-like inputs only, for the field.** Email, text, search, url, tel, password and textarea. Selects, radios, ranges and dates aren't drawn yet.
 - **One field per form.** `field()` watches one input. A form with several fields needs one `field()` per wrapper, and the send logic is yours.
-- **It needs a box.** The outline is drawn round `.box`, `options.box`, or the whole form. The input can't hold the SVG itself.
+- **The box is found, not added.** The outline is drawn round `.box`, `options.box`, a parent that holds only the input and its button, or else the input itself. An input can't hold the SVG, so then it goes in the input's parent, laid over it, and the parent gets `position: relative` if it was static.
 - **"Did you mean" knows common domains.** Gmail, Outlook, iCloud, Yahoo, Proton, the big Canadian ISPs and a few more. A company domain is never second-guessed, which is deliberate.
 - **The browser's validation decides what's wrong.** `type="email"`, `required` and `pattern`. Custom rules go in your `onSubmit`: reject and the field shows the error.
 - **A browser, not a server.** The plain functions touch `document`, so call them after mount. The Vue and React components already do.
-- **Stateline adds to the markup.** An SVG inside the box, and a span round each checkbox. The components handle that. If you wrap it yourself, enhance once on mount and `destroy()` on unmount.
+- **Stateline adds one SVG.** An `aria-hidden` SVG for the line, and, for now, a span round each checkbox. The components handle that. If you wrap it yourself, enhance once on mount and `destroy()` on unmount.
 
 ## Rules every element follows
 
 - **A real element underneath.** Enhance, never replace.
+- **Effects, not content.** It draws and moves the line. Text, extra elements, validation and moving the field are options, off by default.
+- **High contrast wins.** In a forced-colours mode nothing is drawn, and the field keeps the system's border.
 - **Judge late, reward early.** Nothing goes red while you type. Errors land on send or when you leave the field, and valid input can be acknowledged straight away.
 - **Ask before scolding.** A likely typo gets a question in the ink, not an error in red.
 - **The page's colours.** `currentColor` for the ink, and `--stateline-danger` (`--bf-danger` for the field) for an error.
